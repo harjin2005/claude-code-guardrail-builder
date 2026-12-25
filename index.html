@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Claude Code guardrail builder</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Pick the risky commands you never want Claude Code to run. Get a settings.json block and a PreToolUse hook that blocks them.">
+<style>
+body{font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1b1b1f}
+h1{font-size:22px;margin:0 0 4px}.sub{color:#555;margin:0 0 16px}
+label{display:block;padding:6px 0}code,pre{background:#f3f3f6;border-radius:6px}
+pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 4px}
+button{padding:6px 12px;border:1px solid #888;border-radius:6px;background:#fff;cursor:pointer}
+.note{background:#fff7e0;border:1px solid #e8d48a;padding:10px;border-radius:8px;font-size:14px}
+h2{font-size:17px;margin:20px 0 6px}
+</style></head><body>
+<h1>Claude Code guardrail builder</h1>
+<p class="sub">Tick the commands you never want an agent to run. Copy the two files. Nothing leaves your browser.</p>
+<div id="rules"></div>
+<label><input type="checkbox" id="seal" checked> Seal the hook file, so the agent cannot edit its own guard</label>
+<h2>1. <code>.claude/settings.json</code> <button onclick="cp('o1')">Copy</button></h2><pre id="o1"></pre>
+<h2>2. <code>.claude/hooks/guard.py</code> <button onclick="cp('o2')">Copy</button></h2><pre id="o2"></pre>
+<p class="note"><b>Limits:</b> the hook matches command text with regexes. It stops the common mistakes, not a determined bypass. Treat it as one layer next to sandboxing and review, not a replacement.</p>
+<script>
+const RULES=[
+{id:'rm',label:'Recursive rm (rm -rf, rm -fr, rm -r -f, --recursive)',perm:'Bash(rm -rf:*)',py:String.raw`(?<!git )\brm\s+(?:-\S+\s+)*(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(?:\s|$)`},
+{id:'push',label:'git push --force / -f / --force-with-lease',perm:'Bash(git push --force:*)',py:String.raw`\bgit\s+push\b[^;&|]*(?:--force(?:-with-lease)?\b|\s-f\b)`},
+{id:'reset',label:'git reset --hard',perm:'Bash(git reset --hard:*)',py:String.raw`\bgit\s+reset\s+--hard\b`},
+{id:'pipe',label:'curl or wget piped into a shell',perm:'Bash(curl:*|*sh)',py:String.raw`\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b`},
+{id:'drop',label:'SQL DROP TABLE / DROP DATABASE',perm:null,py:String.raw`(?i)\bdrop\s+(?:table|database)\b`},
+{id:'env',label:'Printing secrets (cat .env, printenv)',perm:'Read(./.env)',py:String.raw`\bprintenv\b|\b(?:cat|less|more|head|tail)\s+[^;&|]*\.env\b`}
+];
+const box=document.getElementById('rules');
+RULES.forEach(r=>{const l=document.createElement('label');l.innerHTML=`<input type="checkbox" data-id="${r.id}" checked> ${r.label}`;box.appendChild(l)});
+document.body.addEventListener('change',draw);
+function draw(){
+ const on=RULES.filter(r=>document.querySelector(`[data-id="${r.id}"]`).checked);
+ const deny=on.map(r=>r.perm).filter(Boolean);
+ if(on.some(r=>r.id==='env')){deny.push('Read(./.env.*)')}
+ if(document.getElementById('seal').checked){deny.push('Edit(./.claude/hooks/**)','Write(./.claude/hooks/**)')}
+ const settings={permissions:{deny},hooks:{PreToolUse:[{matcher:'Bash',hooks:[{type:'command',command:'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py"'}]}]}};
+ document.getElementById('o1').textContent=JSON.stringify(settings,null,2);
+ const rules=on.map(r=>`    ("${r.id}", r"${r.py}"),`).join('\n');
+ document.getElementById('o2').textContent=`#!/usr/bin/env python3
+import json, re, sys
+
+RULES = [
+${rules}
+]
+
+data = json.load(sys.stdin)
+command = (data.get("tool_input") or {}).get("command", "")
+for name, pattern in RULES:
+    if re.search(pattern, command):
+        print(f"Blocked by guard rule '{name}'. Propose a safer step or ask the user.", file=sys.stderr)
+        sys.exit(2)
+sys.exit(0)
+`;
+}
+function cp(id){navigator.clipboard.writeText(document.getElementById(id).textContent)}
+draw();
+</script></body></html>
