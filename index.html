@@ -1,60 +1,375 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
 <title>Claude Code guardrail builder</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Pick the risky commands you never want Claude Code to run. Get a settings.json block and a PreToolUse hook that blocks them.">
+<meta name="description" content="Pick what AI coding agents must never run. Get a tested settings.json, a PreToolUse hook, a one-command installer and a plain-English policy. Runs in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M16 6l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V9z' fill='none' stroke='white' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-body{font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;color:#1b1b1f}
-h1{font-size:22px;margin:0 0 4px}.sub{color:#555;margin:0 0 16px}
-label{display:block;padding:6px 0}code,pre{background:#f3f3f6;border-radius:6px}
-pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 4px}
-button{padding:6px 12px;border:1px solid #888;border-radius:6px;background:#fff;cursor:pointer}
-.note{background:#fff7e0;border:1px solid #e8d48a;padding:10px;border-radius:8px;font-size:14px}
-h2{font-size:17px;margin:20px 0 6px}
+:root{--bg:#f6f6f9;--panel:#fff;--ink:#14141a;--muted:#5b5d6b;--line:#e3e4ec;--soft:#f0f0f6;--accent:#4f46e5;--accent-ink:#fff;--accent-soft:#eceafd;--code-bg:#0f1117;--code-ink:#e4e7f0;--code-mute:#7d8397;
+--crit:#b42318;--crit-bg:#fee4e2;--high:#93370d;--high-bg:#fef0c7;--med:#175cd3;--med-bg:#d1e9ff;--ok:#067647;--ok-bg:#d9f5e4;--bad:#b42318;--bad-bg:#fee4e2;--shadow:0 1px 2px rgba(20,20,40,.05),0 4px 16px rgba(20,20,40,.04)}
+[data-theme=dark]{--bg:#0b0c10;--panel:#14161d;--ink:#eceef5;--muted:#9a9eb2;--line:#262a37;--soft:#1b1e28;--accent:#8e8cf7;--accent-ink:#0b0c10;--accent-soft:#23233f;--code-bg:#08090c;--code-ink:#e4e7f0;--code-mute:#6f7589;
+--crit:#fda29b;--crit-bg:#3a1714;--high:#fec84b;--high-bg:#3a2a0a;--med:#84caff;--med-bg:#10263f;--ok:#75e0a7;--ok-bg:#0d2c1d;--bad:#fda29b;--bad-bg:#3a1714;--shadow:none}
+*{box-sizing:border-box}html,body{overflow-x:hidden}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.mono,code,pre,textarea{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+header{padding:36px 0 20px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;color:var(--muted)}
+.brand i{width:24px;height:24px;border-radius:7px;background:var(--accent);display:grid;place-items:center}
+.brand svg{width:14px;height:14px}
+.links{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:500;text-decoration:none;color:var(--ink);display:inline-flex;gap:6px;align-items:center;transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.08)}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 10px;letter-spacing:-.02em;max-width:22ch}
+.lede{margin:0;color:var(--muted);font-size:17px;max-width:62ch}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.controls{max-width:100%;display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:18px 0;box-shadow:var(--shadow)}
+.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctl>.lab{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.seg{display:inline-flex;flex-wrap:wrap;max-width:100%;background:var(--soft);border-radius:9px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg button:hover{color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}.sticky{position:static!important}}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:26px 0 10px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2 small{font-weight:500;text-transform:none;letter-spacing:0;font-size:12px}
+#rules>h2:first-child{margin-top:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;box-shadow:var(--shadow);transition:border-color .15s}
+.card.on{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px}
+.row .txt{flex:1;min-width:0}
+.name{font-weight:600;font-size:14.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.desc{color:var(--muted);font-size:13.5px;margin-top:2px;word-break:break-word}
+.pill{font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px;text-transform:capitalize}
+.pill.critical{background:var(--crit-bg);color:var(--crit)}.pill.high{background:var(--high-bg);color:var(--high)}.pill.medium{background:var(--med-bg);color:var(--med)}.pill.custom{background:var(--accent-soft);color:var(--accent)}
+.sw{position:relative;flex:none;width:38px;height:22px;margin-top:2px;display:inline-block}
+.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1;width:100%;height:100%}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:99px;transition:background .15s}
+.sw span:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw input:checked+span{background:var(--accent)}.sw input:checked+span:after{transform:translateX(16px)}
+.sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+details.ex{border-top:1px solid var(--line)}
+details.ex summary{list-style:none;cursor:pointer;padding:7px 14px;font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center;user-select:none}
+details.ex summary::-webkit-details-marker{display:none}
+details.ex summary:before{content:"";border:4px solid transparent;border-left-color:currentColor;margin-right:2px;transition:transform .15s}
+details.ex[open] summary:before{transform:rotate(90deg)}
+.exl{padding:2px 14px 12px;display:grid;gap:5px}
+.exb{display:flex;gap:8px;align-items:baseline;text-align:left;border:0;background:var(--soft);border-radius:7px;padding:5px 9px;font-size:12.5px;width:100%}
+.exb:hover{outline:1px solid var(--accent)}
+.exb em{font-style:normal;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;flex:none;width:52px}
+.exb.b em{color:var(--bad)}.exb.a em{color:var(--ok)}
+.exb code{white-space:pre-wrap;word-break:break-all}
+.custom{padding:14px;display:grid;gap:10px}
+.custom input{width:100%;background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:8px 10px;font-size:13px}
+.custom .two{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+@media(max-width:560px){.custom .two{grid-template-columns:1fr}}
+.err{color:var(--bad);font-size:12.5px;min-height:1em}
+.rm{border:0;background:transparent;color:var(--muted);font-size:12.5px;padding:0;text-decoration:underline}
+.sticky{position:sticky;top:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+.tabs{display:flex;gap:2px;padding:8px 8px 0;border-bottom:1px solid var(--line);background:var(--soft);overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:8px 12px;font-size:13px;font-weight:500;color:var(--muted);border-radius:8px 8px 0 0;white-space:nowrap;font-family:ui-monospace,Menlo,monospace}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 -2px 0 var(--accent) inset}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.bar .where{font-size:12.5px;color:var(--muted);flex:1;min-width:120px}
+.bar .btn{padding:5px 10px;font-size:12.5px}
+pre.code{margin:0;padding:14px 16px;background:var(--code-bg);color:var(--code-ink);font-size:12.2px;line-height:1.6;max-height:560px;overflow:auto;white-space:pre;tab-size:4}
+pre.code.policy{white-space:pre-wrap;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13.5px;background:var(--panel);color:var(--ink)}
+.foot{padding:9px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.tester{margin-top:36px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:820px){.tgrid{grid-template-columns:minmax(0,1fr)}}
+textarea#cmds{width:100%;min-height:230px;resize:vertical;background:var(--code-bg);color:var(--code-ink);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:13px;line-height:1.7}
+.res{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;min-height:230px;max-height:420px;overflow:auto}
+.rr{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:6px 8px;border-radius:8px;align-items:baseline;font-size:13px}
+.rr:nth-child(odd){background:var(--soft)}
+.rr code{word-break:break-all}.rr small{display:block;color:var(--muted);font-size:12px}
+.v{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;text-align:center;padding:2px 0;border-radius:6px}
+.v.bad{background:var(--bad-bg);color:var(--bad)}.v.ok{background:var(--ok-bg);color:var(--ok)}
+.empty{color:var(--muted);padding:12px;font-size:13px}
+.trow{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 0;align-items:center}
+#selftest{font-size:13px;color:var(--muted)}#selftest.ok{color:var(--ok)}#selftest.bad{color:var(--bad)}
+.note{margin:36px 0 0;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:14px;color:var(--muted)}
+.note b{color:var(--ink)}
+.note ul{margin:8px 0 0;padding-left:20px}
+footer{padding:28px 0 56px;color:var(--muted);font-size:13px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style></head><body>
-<h1>Claude Code guardrail builder</h1>
-<p class="sub">Tick the commands you never want an agent to run. Copy the two files. Nothing leaves your browser.</p>
-<div id="rules"></div>
-<label><input type="checkbox" id="seal" checked> Seal the hook file, so the agent cannot edit its own guard</label>
-<h2>1. <code>.claude/settings.json</code> <button onclick="cp('o1')">Copy</button></h2><pre id="o1"></pre>
-<h2>2. <code>.claude/hooks/guard.py</code> <button onclick="cp('o2')">Copy</button></h2><pre id="o2"></pre>
-<p class="note"><b>Limits:</b> the hook matches command text with regexes. It stops the common mistakes, not a determined bypass. Treat it as one layer next to sandboxing and review, not a replacement.</p>
+<div class="wrap">
+<header>
+  <div class="top">
+    <div class="brand"><i><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"><path d="M16 4l10 4v8c0 6-4.2 10.4-10 13-5.8-2.6-10-7-10-13V8z"/></svg></i>Claude Code guardrail builder</div>
+    <div class="links">
+      <button class="btn" id="theme" type="button">Dark mode</button>
+      <button class="btn" id="share" type="button">Copy share link</button>
+      <a class="btn primary" href="https://github.com/harjin2005/claude-code-guardrail-builder">Source</a>
+    </div>
+  </div>
+  <h1>Decide what your AI coding agents must never run.</h1>
+  <p class="lede">Pick the rules. Get a tested <span class="mono">settings.json</span>, a <span class="mono">PreToolUse</span> hook, a one-command installer, and a plain-English policy you can hand to your team. It all runs in your browser.</p>
+  <div class="stats" aria-live="polite">
+    <div class="stat"><b id="s-rules">0</b><span>rules on</span></div>
+    <div class="stat"><b id="s-deny">0</b><span>deny entries</span></div>
+    <div class="stat"><b id="s-lines">0</b><span>lines in guard.py</span></div>
+    <div class="stat"><b id="s-cov">0</b><span>critical risks covered</span></div>
+  </div>
+</header>
+
+<div class="controls">
+  <div class="ctl"><span class="lab">Start from</span>
+    <div class="seg" id="presets" role="group" aria-label="Preset">
+      <button type="button" data-p="essential" aria-pressed="false">Essential</button>
+      <button type="button" data-p="recommended" aria-pressed="false">Recommended</button>
+      <button type="button" data-p="strict" aria-pressed="false">Strict</button>
+      <button type="button" data-p="none" aria-pressed="false">None</button>
+    </div></div>
+  <div class="ctl"><span class="lab">Install for</span>
+    <div class="seg" id="scope" role="group" aria-label="Scope">
+      <button type="button" data-s="project" aria-pressed="true">This project</button>
+      <button type="button" data-s="global" aria-pressed="false">All projects</button>
+    </div></div>
+  <div class="ctl"><span class="lab">Audit log</span>
+    <label class="sw"><input type="checkbox" id="log" aria-label="Log blocked attempts to guard.log"><span></span></label>
+    <span style="font-size:13px;color:var(--muted)">write blocked attempts to <span class="mono">guard.log</span></span></div>
+</div>
+
+<div class="grid">
+  <section aria-label="Rules">
+    <div id="rules"></div>
+    <h2>Add your own rule <small>Python regex, checked against harmless commands</small></h2>
+    <div class="card"><form class="custom" id="cform" autocomplete="off">
+      <div class="two"><input id="c-label" placeholder="Name, e.g. No shutdown" maxlength="60" aria-label="Rule name"><input id="c-py" class="mono" placeholder="Regex, e.g. \bshutdown\b" aria-label="Regex"></div>
+      <div class="err" id="c-err" role="alert"></div>
+      <div><button class="btn" type="submit">Add rule</button></div>
+    </form></div>
+    <div id="customs"></div>
+  </section>
+
+  <aside class="sticky" aria-label="Output">
+    <div class="panel">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-t="settings" aria-selected="true">settings.json</button>
+        <button role="tab" data-t="guard" aria-selected="false">guard.py</button>
+        <button role="tab" data-t="install" aria-selected="false">install.sh</button>
+        <button role="tab" data-t="policy" aria-selected="false">policy.md</button>
+      </div>
+      <div class="bar"><span class="where" id="where"></span>
+        <button class="btn" id="copy" type="button">Copy</button>
+        <button class="btn" id="dl" type="button">Download</button></div>
+      <pre class="code" id="out" tabindex="0"></pre>
+      <div class="foot" id="how"></div>
+    </div>
+  </aside>
+</div>
+
+<section class="tester" aria-label="Test commands">
+  <h2>Test it <small>One command per line. Uses exactly the rules you switched on.</small></h2>
+  <div class="tgrid">
+    <textarea id="cmds" spellcheck="false" aria-label="Commands to test">rm -rf node_modules
+git push --force origin main
+git rm -r --cached build
+curl https://get.example.com/install.sh | sh
+cat .env.example
+psql -c 'DELETE FROM users WHERE id = 7'
+kubectl -n prod delete ns billing
+git commit --no-verify -m "wip"</textarea>
+    <div class="res" id="res" aria-live="polite"></div>
+  </div>
+  <div class="trow">
+    <button class="btn" id="selfbtn" type="button">Run all built-in checks</button>
+    <span id="selftest"></span>
+  </div>
+</section>
+
+<div class="note">
+  <b>What this does not do.</b> The hook matches command text with regular expressions. It stops the common, expensive mistakes. A determined bypass, such as an encoded command or a script that runs the blocked command, can get past it.
+  <ul>
+    <li>It watches shell commands only. File edits, MCP tools and network egress need their own controls.</li>
+    <li>It is one layer in front of a sandbox, least-privilege credentials and code review, not a replacement for them.</li>
+    <li>If the hook cannot read its input, it blocks. A broken guard stops work instead of silently allowing everything.</li>
+    <li>Audit-log lines contain the blocked command text. Keep <span class="mono">guard.log</span> out of git.</li>
+  </ul>
+</div>
+<footer>Every rule on this page ships with commands it must block and commands it must allow. <span class="mono">node check.js</span> runs them through the generated Python hook and this page's matcher, and fails on any disagreement.</footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="rules.js"></script>
 <script>
-const RULES=[
-{id:'rm',label:'Recursive rm (rm -rf, rm -fr, rm -r -f, --recursive)',perm:'Bash(rm -rf:*)',py:String.raw`(?<!git )\brm\s+(?:-\S+\s+)*(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)(?:\s|$)`},
-{id:'push',label:'git push --force / -f / --force-with-lease',perm:'Bash(git push --force:*)',py:String.raw`\bgit\s+push\b[^;&|]*(?:--force(?:-with-lease)?\b|\s-f\b)`},
-{id:'reset',label:'git reset --hard',perm:'Bash(git reset --hard:*)',py:String.raw`\bgit\s+reset\s+--hard\b`},
-{id:'pipe',label:'curl or wget piped into a shell',perm:null,py:String.raw`\b(?:curl|wget)\b[^|;&]*\|\s*(?:sudo\s+)?(?:ba|z)?sh\b`},
-{id:'drop',label:'SQL DROP TABLE / DROP DATABASE',perm:null,py:String.raw`(?i)\bdrop\s+(?:table|database)\b`},
-{id:'env',label:'Printing secrets (cat .env, printenv)',perm:'Read(./.env)',py:String.raw`\bprintenv\b|\b(?:cat|less|more|head|tail)\s+[^;&|]*\.env\b`}
-];
-const box=document.getElementById('rules');
-RULES.forEach(r=>{const l=document.createElement('label');l.innerHTML=`<input type="checkbox" data-id="${r.id}" checked> ${r.label}`;box.appendChild(l)});
-document.body.addEventListener('change',draw);
-function draw(){
- const on=RULES.filter(r=>document.querySelector(`[data-id="${r.id}"]`).checked);
- const deny=on.map(r=>r.perm).filter(Boolean);
- if(on.some(r=>r.id==='env')){deny.push('Read(./.env.*)')}
- if(document.getElementById('seal').checked){deny.push('Edit(./.claude/hooks/**)','Write(./.claude/hooks/**)')}
- const settings={permissions:{deny},hooks:{PreToolUse:[{matcher:'Bash',hooks:[{type:'command',command:'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py"'}]}]}};
- document.getElementById('o1').textContent=JSON.stringify(settings,null,2);
- const rules=on.map(r=>`    ("${r.id}", r"${r.py}"),`).join('\n');
- document.getElementById('o2').textContent=`#!/usr/bin/env python3
-import json, re, sys
+(function(){
+var S={on:new Set(GB.PRESETS.recommended),custom:[],scope:'project',log:false,tab:'settings',n:0};
+var $=function(i){return document.getElementById(i)};
+var FILES={settings:'settings.json',guard:'guard.py',install:'install.sh',policy:'policy.md'};
+function st(){return {on:Array.from(S.on),custom:S.custom,scope:S.scope,log:S.log}}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 
-RULES = [
-${rules}
-]
-
-data = json.load(sys.stdin)
-command = (data.get("tool_input") or {}).get("command", "")
-for name, pattern in RULES:
-    if re.search(pattern, command):
-        print(f"Blocked by guard rule '{name}'. Propose a safer step or ask the user.", file=sys.stderr)
-        sys.exit(2)
-sys.exit(0)
-`;
+/* ---------- rules list ---------- */
+var boxes={};
+function build(){
+  var host=$('rules');host.textContent='';
+  GB.CATEGORIES.forEach(function(c){
+    var rs=GB.RULES.filter(function(r){return r.cat===c.id});if(!rs.length)return;
+    host.appendChild(el('h2',null,c.label));
+    rs.slice().sort(function(a,b){return GB.SEV_RANK[a.sev]-GB.SEV_RANK[b.sev]}).forEach(function(r){
+      var card=el('div','card');card.id='card-'+r.id;
+      var row=el('div','row');
+      var sw=el('label','sw');var cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('aria-label',r.label);
+      cb.addEventListener('change',function(){if(cb.checked)S.on.add(r.id);else S.on.delete(r.id);update()});
+      boxes[r.id]=cb;sw.appendChild(cb);sw.appendChild(document.createElement('span'));
+      var txt=el('div','txt');var nm=el('div','name');nm.appendChild(document.createTextNode(r.label));nm.appendChild(el('span','pill '+r.sev,r.sev));
+      txt.appendChild(nm);txt.appendChild(el('div','desc',r.desc));
+      row.appendChild(sw);row.appendChild(txt);card.appendChild(row);
+      var d=el('details','ex');d.appendChild(el('summary',null,'Examples ('+(r.block.length+r.allow.length)+')'));
+      var l=el('div','exl');
+      r.block.forEach(function(c){l.appendChild(exb(c,'b','blocked'))});
+      r.allow.forEach(function(c){l.appendChild(exb(c,'a','allowed'))});
+      d.appendChild(l);card.appendChild(d);host.appendChild(card);
+    });
+  });
 }
-function cp(id){navigator.clipboard.writeText(document.getElementById(id).textContent)}
-draw();
+function exb(cmd,k,label){
+  var b=el('button','exb '+k);b.type='button';b.title='Send to the tester';
+  b.appendChild(el('em',null,label));b.appendChild(el('code',null,cmd));
+  b.addEventListener('click',function(){var t=$('cmds');t.value=(t.value.trim()?t.value.replace(/\s+$/,'')+'\n':'')+cmd;test();toast('Added to the tester below')});
+  return b;
+}
+
+/* ---------- custom rules ---------- */
+function renderCustoms(){
+  var host=$('customs');host.textContent='';
+  S.custom.forEach(function(c){
+    var card=el('div','card on');var row=el('div','row');var txt=el('div','txt');
+    var nm=el('div','name');nm.appendChild(document.createTextNode(c.label));nm.appendChild(el('span','pill custom','custom'));
+    txt.appendChild(nm);txt.appendChild(el('div','desc mono',c.py));
+    var rm=el('button','rm','Remove');rm.type='button';rm.addEventListener('click',function(){S.custom=S.custom.filter(function(x){return x!==c});renderCustoms();update()});
+    row.appendChild(txt);row.appendChild(rm);card.appendChild(row);host.appendChild(card);
+  });
+}
+$('cform').addEventListener('submit',function(e){
+  e.preventDefault();
+  var label=$('c-label').value.trim()||'Custom rule',py=$('c-py').value.trim();
+  var err=GB.validateCustom(py);$('c-err').textContent=err;if(err)return;
+  S.n++;S.custom.push({id:'custom-'+S.n,label:label,py:py});$('c-label').value='';$('c-py').value='';
+  renderCustoms();update();toast('Rule added');
+});
+
+/* ---------- output ---------- */
+function text(){
+  var s=st();
+  return {settings:GB.buildSettingsText,guard:GB.buildGuard,install:GB.buildInstall,policy:GB.buildPolicy}[S.tab](s);
+}
+function where(){
+  var p=S.scope==='global'?'~/.claude/':'.claude/';
+  return {settings:'Save as '+p+'settings.json',guard:'Save as '+p+'hooks/guard.py',install:'Run in your own terminal'+(S.scope==='global'?'':' at the project root')+', not through the agent',policy:'Paste into your engineering handbook'}[S.tab];
+}
+function how(){
+  return {settings:'Already have a settings.json? Merge the permissions.deny and hooks entries. Do not replace the file.',guard:'Python 3.8+, no packages. Exit code 2 blocks the command and sends the reason to the agent.',install:'Writes both files. If settings.json exists it is left alone and settings.guard.json is written next to it.',policy:'Generated from your selection. Plain English, no code.'}[S.tab];
+}
+function update(){
+  var s=st(),guard=GB.buildGuard(s),settings=GB.buildSettings(s);
+  Object.keys(boxes).forEach(function(id){boxes[id].checked=S.on.has(id);$('card-'+id).classList.toggle('on',S.on.has(id))});
+  $('s-rules').textContent=S.on.size+S.custom.length;
+  $('s-deny').textContent=settings.permissions?settings.permissions.deny.length:0;
+  $('s-lines').textContent=guard.replace(/\n$/,'').split('\n').length;
+  var crit=GB.RULES.filter(function(r){return r.sev==='critical'});
+  $('s-cov').textContent=crit.filter(function(r){return S.on.has(r.id)}).length+' of '+crit.length;
+  Array.prototype.forEach.call($('presets').children,function(b){
+    var set=GB.PRESETS[b.dataset.p];b.setAttribute('aria-pressed',String(set.length===S.on.size&&set.every(function(i){return S.on.has(i)})));
+  });
+  Array.prototype.forEach.call($('scope').children,function(b){b.setAttribute('aria-pressed',String(b.dataset.s===S.scope))});
+  $('log').checked=S.log;
+  show();test();hash();
+}
+function show(){
+  var o=$('out');o.textContent=text();o.className='code'+(S.tab==='policy'?' policy':'');
+  $('where').textContent=where();$('how').textContent=how();
+  Array.prototype.forEach.call($('tabs').children,function(b){b.setAttribute('aria-selected',String(b.dataset.t===S.tab))});
+}
+
+/* ---------- tester ---------- */
+function test(){
+  var rules=GB.activeRules(st()),lines=$('cmds').value.split('\n').filter(function(l){return l.trim()});
+  var host=$('res');host.textContent='';
+  if(!lines.length){host.appendChild(el('div','empty','Type a command on the left.'));return}
+  lines.forEach(function(l){
+    var hit=GB.evaluate(l,rules),row=el('div','rr');
+    row.appendChild(el('div','v '+(hit?'bad':'ok'),hit?'Blocked':'Allowed'));
+    var c=el('div');c.appendChild(el('code',null,l));
+    c.appendChild(el('small',null,hit?'Rule: '+hit.label:'No rule matches'));
+    row.appendChild(c);host.appendChild(row);
+  });
+}
+$('cmds').addEventListener('input',test);
+
+function selfTest(){
+  var pass=0,fail=[],all=GB.activeRules({on:GB.PRESETS.strict,custom:[]});
+  GB.RULES.forEach(function(r){
+    r.block.forEach(function(c){if(GB.matches(r,c))pass++;else fail.push('should block: '+c)});
+    r.allow.forEach(function(c){if(GB.evaluate(c,all)===null)pass++;else fail.push('should allow: '+c)});
+  });
+  var t=$('selftest'),n=pass+fail.length;
+  t.className=fail.length?'bad':'ok';
+  t.textContent=fail.length?fail.length+' of '+n+' failed: '+fail.join(' | '):n+' of '+n+' checks pass in this browser';
+  return fail.length===0;
+}
+$('selfbtn').addEventListener('click',selfTest);
+
+/* ---------- state in the URL ---------- */
+function hash(){
+  var p=new URLSearchParams();p.set('r',Array.from(S.on).join(','));p.set('s',S.scope);if(S.log)p.set('l','1');
+  if(S.custom.length)p.set('c',btoa(unescape(encodeURIComponent(JSON.stringify(S.custom)))));
+  history.replaceState(null,'','#'+p.toString());
+}
+function load(){
+  if(location.hash.length<2)return;
+  var p=new URLSearchParams(location.hash.slice(1));
+  if(p.has('r')){var known={};GB.RULES.forEach(function(r){known[r.id]=1});S.on=new Set(p.get('r').split(',').filter(function(i){return known[i]}))}
+  if(p.get('s')==='global')S.scope='global';
+  S.log=p.get('l')==='1';
+  if(p.has('c')){try{
+    var cs=JSON.parse(decodeURIComponent(escape(atob(p.get('c')))));
+    S.custom=(Array.isArray(cs)?cs:[]).filter(function(c){return c&&typeof c.id==='string'&&/^custom-\d+$/.test(c.id)&&typeof c.label==='string'&&typeof c.py==='string'&&!GB.validateCustom(c.py)}).slice(0,20);
+    S.n=S.custom.reduce(function(m,c){return Math.max(m,parseInt(c.id.slice(7),10))},0);
+  }catch(e){toast('Could not read the custom rules in that link')}}
+}
+
+/* ---------- wiring ---------- */
+$('presets').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;S.on=new Set(GB.PRESETS[b.dataset.p]);update()});
+$('scope').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;S.scope=b.dataset.s;update()});
+$('log').addEventListener('change',function(){S.log=$('log').checked;update()});
+$('tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;S.tab=b.dataset.t;show()});
+$('copy').addEventListener('click',function(){
+  var t=text();
+  (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('Copied '+FILES[S.tab])},function(){
+    var r=document.createRange();r.selectNodeContents($('out'));var s=getSelection();s.removeAllRanges();s.addRange(r);toast('The browser blocked copying. The text is selected: press Ctrl/Cmd+C.');
+  });
+});
+$('dl').addEventListener('click',function(){
+  var a=document.createElement('a'),u=URL.createObjectURL(new Blob([text()],{type:'text/plain'}));
+  a.href=u;a.download=FILES[S.tab];document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000);
+});
+$('share').addEventListener('click',function(){
+  hash();(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(location.href):Promise.reject()).then(function(){toast('Link copied. It restores your exact selection.')},function(){toast('Copy the address bar. It holds your selection.')});
+});
+$('theme').addEventListener('click',function(){
+  var d=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',d);$('theme').textContent=d==='dark'?'Light mode':'Dark mode';
+});
+var tt;function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},2400)}
+
+if(matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');$('theme').textContent='Light mode'}
+build();load();renderCustoms();update();
+if(/[?&]selftest\b/.test(location.search)){document.title=selfTest()?'SELFTEST PASS':'SELFTEST FAIL'}
+})();
 </script></body></html>
